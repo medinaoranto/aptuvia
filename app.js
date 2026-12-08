@@ -1751,9 +1751,12 @@ function alumExamTipo(e){
   return 'Test';
 }
 function alumTemaNombre(e){
-  if(e.tema) return String(e.tema);
   const u=unidadesById[e.unidad];
-  return (u&&u.titulo)||'';
+  let mat='';
+  if(u && String(u.id).indexOf('aula-')===0 && String(u.titulo||'').indexOf('|')>=0) mat=partesMateria(u.titulo).etiqueta;
+  if(!e.tema) return (u&&u.titulo)? (mat||partesMateria(u.titulo).nombre||u.titulo) : '';
+  const t=String(e.tema);
+  return (mat && t.toLowerCase().indexOf(mat.toLowerCase())<0) ? t+' · '+mat : t;
 }
 function alumHomeData(){
   const seen={};
