@@ -1794,13 +1794,13 @@ function renderHomeAlumno(headerHtml){
   const base='background:#fff;border:1.5px solid #9ecbb0;color:#15803d';
   const tbtn=(k,txt)=>`<button onclick="alumTab('${k}')" style="${tab===k?on:base};border-radius:14px;padding:12px 8px;cursor:pointer;font-family:inherit;font-weight:800;font-size:.82rem;display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;line-height:1.15">${txt}</button>`;
   const repOn = esAulaAbierta() && aaEsAlumno();
-  let h=headerHtml;
-  h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+  let h='<div class="alum-top">'+headerHtml;
+  h+=`<div class="alum-nav" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
     ${tbtn('aula','📚 Mi aula')}
     ${tbtn('chat','🧰 Herramientas')}
     ${tbtn('pend','📝 Pendientes'+(d.pend.length?' <span style="background:var(--honey);color:#fff;border-radius:9px;padding:0 6px;font-size:.7rem">'+d.pend.length+'</span>':''))}
     ${tbtn('hist','📊 Historial')}
-  </div>`;
+  </div></div>`;
   if(!repOn && tab==='rep') tab='aula';
   if(tab==='aula') h+=alumTabAula(d);
   else if(tab==='pend') h+=alumTabPend(d);
@@ -1814,21 +1814,26 @@ function renderHomeAlumno(headerHtml){
   if(tab==='rep') repasoCargarLista();
 }
 function alumTab(k){ window._alumTab=k; renderHome(); }
+// Mensaje «Cada ejercicio suma»: se puede quitar en tablet/PC (por alumno y dispositivo).
+function alumSumaKey(){ return 'apt_suma_off_'+String(userEmail||'').toLowerCase(); }
+function alumSumaOculta(){ try{ return localStorage.getItem(alumSumaKey())==='1'; }catch(_){ return false; } }
+function alumSumaQuitar(){ try{ localStorage.setItem(alumSumaKey(),'1'); }catch(_){} const c=$('alum-suma'); if(c) c.classList.add('off'); }
 function alumTabAula(d){
   const nombre = window._activeCertId==='__aula_abierta' ? (window._aulaNombre||'tu aula') : (window._certNombre||'tu certificado');
   const repOn = esAulaAbierta() && aaEsAlumno();
   let h='';
   h+=`<p style="font-size:.8rem;color:var(--ink-soft);margin:0 2px 12px;line-height:1.5">Aquí tienes todo tu temario, tus exámenes y tu material. Entra en cada unidad y practica a tu ritmo.</p>`;
   h+=renderModulosCardsHtml();
-  h+=`<div style="background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:15px 17px;margin-top:16px;margin-bottom:14px;box-shadow:0 6px 14px -8px rgba(70,95,125,.4)">
+  h+=`<div class="alum-prog" style="background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:15px 17px;margin-top:16px;margin-bottom:14px;box-shadow:0 6px 14px -8px rgba(70,95,125,.4)">
     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px"><b style="color:var(--navy);font-size:.95rem">Tu progreso</b><span style="font-weight:800;color:#15803d;font-size:1.1rem">${d.pct}%</span></div>
     <div style="height:13px;background:#e6eef0;border-radius:99px;overflow:hidden"><div style="height:100%;width:${d.pct}%;background:linear-gradient(90deg,#22c55e,#15803d);border-radius:99px;transition:width .5s"></div></div>
     <div style="font-size:.74rem;color:var(--ink-soft);margin-top:7px">${d.hechos} de ${d.total} ejercicios realizados · objetivo: llegar al 100% 🎯</div>
   </div>`;
   if(repOn){
-    h+=`<button onclick="alumTab('rep')" style="width:100%;background:#fff;border:2px solid #15803d;color:#15803d;border-radius:16px;padding:14px 17px;cursor:pointer;font:inherit;font-weight:800;font-size:.92rem;margin-bottom:14px;box-shadow:0 4px 10px -6px rgba(21,128,61,.4)">🎯 Repaso · crea tus exámenes</button>`;
+    h+=`<button class="alum-rep" onclick="alumTab('rep')" style="width:100%;background:#fff;border:2px solid #15803d;color:#15803d;border-radius:16px;padding:14px 17px;cursor:pointer;font:inherit;font-weight:800;font-size:.92rem;margin-bottom:14px;box-shadow:0 4px 10px -6px rgba(21,128,61,.4)">🎯 Repaso · crea tus exámenes</button>`;
   }
-  h+=`<div style="background:var(--honey-tint);border:1.5px solid var(--honey);border-radius:16px;padding:14px 16px;font-size:.83rem;color:var(--navy);line-height:1.6">
+  h+=`<div id="alum-suma" class="alum-suma${alumSumaOculta()?' off':''}" style="background:var(--honey-tint);border:1.5px solid var(--honey);border-radius:16px;padding:14px 16px;font-size:.83rem;color:var(--navy);line-height:1.6">
+    <button type="button" class="alum-suma-x" onclick="alumSumaQuitar()" title="Quitar este mensaje" aria-label="Quitar este mensaje">✕</button>
     <b>Cada ejercicio suma. 💪</b> Aptuvia no es solo "hacer un examen": es tu herramienta de estudio. Todo lo que practicas queda registrado y tu profesor valora tu esfuerzo. Nadie te vigila mientras respondes; podrías copiar y sacar buena nota, pero solo te engañarías a ti. Hazlos con honestidad y verás tu evolución de verdad: así sabrás si llegas preparado al examen final. Ánimo, ¡a por ese 100%!
   </div>`;
   return h;

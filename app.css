@@ -1643,3 +1643,28 @@ body.acadmodo .uf-chip.on{
   text-shadow:0 1px 1px rgba(0,0,0,.28) !important;
   box-shadow:inset 0 3px 6px rgba(0,0,0,.32), inset 0 -1px 2px rgba(255,255,255,.22) !important;
 }
+
+/* ═══════ Home del alumno en tablet y PC (15/12) · el móvil no cambia ═══════ */
+.alum-suma-x{ display:none; }
+@media(min-width:600px){
+  /* Campana + calendario + 4 pestañas en una sola fila */
+  .alum-top{ display:flex; align-items:center; gap:14px; margin:2px 0 16px; }
+  .alum-top > div{ margin:0!important; }
+  .alum-top > div:first-child{ flex:0 0 auto; }
+  .alum-nav{ flex:1 1 auto; min-width:0; grid-template-columns:repeat(4,auto)!important; gap:8px!important; }
+  .alum-nav > button{ white-space:nowrap; min-width:0; padding:12px 6px!important; font-size:.76rem!important; }
+  /* Mensaje «Cada ejercicio suma» con ✕ para quitarlo */
+  .alum-suma{ position:relative; padding-right:54px!important; }
+  .alum-suma.off{ display:none; }
+  .alum-suma-x{ display:flex; align-items:center; justify-content:center; position:absolute; top:8px; right:8px;
+    width:36px; height:36px; padding:0; border-radius:10px; border:1.5px solid var(--paper-edge);
+    background:#f0f6fb; color:var(--ink-soft); font-size:.9rem; font-weight:800; line-height:1; }
+  .alum-suma-x:hover{ color:var(--navy); border-color:var(--honey); }
+}
+@media(min-width:860px){
+  /* Progreso, Repaso y mensaje: cada uno a todo el ancho, con la misma separación */
+  #home > .alum-top,#home > .alum-prog,#home > .alum-rep,#home > .alum-suma{ grid-column:1 / -1; margin:0!important; }
+  #home > .alum-top{ margin-bottom:8px!important; }
+  .alum-nav{ gap:10px!important; }
+  .alum-nav > button{ padding:12px 8px!important; font-size:.82rem!important; }
+}
