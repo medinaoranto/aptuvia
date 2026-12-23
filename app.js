@@ -953,7 +953,7 @@ async function cargarTemario(){
 }
 
 // Sube un archivo al bucket 'temario' y registra la fila. Devuelve true si ok.
-async function temarioSubir(unidad, file, titulo, nota, temaId){
+async function temarioSubir(unidad, file, titulo, nota, temaId, visible){
   const cert=certBD();
   const miProf = window._saImpersona ? window._saImpersonaProf : userId;
   const ext=(file.name.split('.').pop()||'bin').toLowerCase();
@@ -971,7 +971,7 @@ async function temarioSubir(unidad, file, titulo, nota, temaId){
     profesor_id:miProf, academia_id:(window._saImpersona?window._saImpersonaAcademia:userAcademia)||null,
     certificado_id:cert, unidad:unidad, titulo:titulo||file.name, nota:nota||null,
     archivo_path:path, archivo_nombre:file.name, mime:file.type||null,
-    tema_id:temaId||null, visible:false
+    tema_id:temaId||null, visible:!!visible
   }});
   return true;
 }
@@ -1169,6 +1169,28 @@ async function temarioCargarTemas(unidad){
   catch(e){ temarioTemas=[]; }
 }
 
+// Subida múltiple: deduce el tema por el nombre del archivo («…Tema_07…» → «Tema 7 · …»;
+// «99_…», «…Temario_completo…» o «…Anexo…» → «Tema 0 · …»). Devuelve id o null.
+function temarioTemaPorNombre(nombre){
+  const temas=temarioTemas||[];
+  let n=null;
+  const m=String(nombre||'').match(/tema[_\s.-]*0*(\d{1,2})(?!\d)/i);
+  if(m) n=parseInt(m[1],10);
+  else if(/^(99|00)_|temario[_\s-]*completo|anexo/i.test(String(nombre||''))) n=0;
+  if(n===null) return null;
+  const t=temas.find(x=>{ const k=String(x.titulo||'').match(/^\s*tema\s+0*(\d+)\b/i); return k&&parseInt(k[1],10)===n; });
+  return t?String(t.id):null;
+}
+function temarioTituloArchivo(nombre){
+  // Si el archivo es de un tema concreto, el título es el del tema (con tildes); si no, sale del nombre.
+  if(/tema[_\s.-]*\d/i.test(String(nombre||''))){
+    const id=temarioTemaPorNombre(nombre);
+    const t=id&&(temarioTemas||[]).find(x=>String(x.id)===id);
+    if(t) return t.titulo;
+  }
+  return String(nombre||'').replace(/\.[^.]+$/,'').replace(/^\d+_/,'').replace(/_/g,' ').trim()||nombre;
+}
+
 function temarioNombreTema(temaId){
   const t=(temarioTemas||[]).find(x=>String(x.id)===String(temaId));
   return t?t.titulo:'';
@@ -1220,7 +1242,7 @@ async function renderTemarioProfesor(unidad){
       <button onclick="driveAbrir()" style="width:100%;background:#fff;border:1.5px solid var(--line);color:var(--navy);font-weight:700;border-radius:12px;padding:10px;margin-bottom:12px;cursor:pointer;font-family:inherit;font-size:.82rem">📁 Abrir Drive (subir/descargar materiales)</button>
       <label style="font-size:.75rem;color:var(--ink-soft)">Unidad de destino</label>
       <select id="tem-unidad" style="width:100%;padding:9px 10px;border:2px solid #E67E0E;border-radius:10px;margin:4px 0 8px;font-size:.9rem;background:#fff">${opts}</select>
-      <p style="font-size:.72rem;color:var(--ink-soft);line-height:1.55;margin:0 2px 14px">Elige la ${aa?'materia':'unidad'} de destino, pon un título, adjunta el archivo (PDF, imagen, Word o Excel) y pulsa «Subir material». Nace oculto: actívalo en «Exámenes y estados» cuando quieras que el alumno lo vea.</p>
+      <p style="font-size:.72rem;color:var(--ink-soft);line-height:1.55;margin:0 2px 14px">Elige la ${aa?'materia':'unidad'} de destino, pon un título, adjunta el archivo (PDF, imagen, Word o Excel) y pulsa «Subir material». Nace oculto: actívalo en «Exámenes y estados» cuando quieras que el alumno lo vea.${aa?' Puedes elegir varios archivos a la vez: cada uno va a su tema según el nombre («…Tema_07…» → Tema 7; «99_…» o «…Anexo…» → Tema 0) y el título sale del nombre.':''}</p>
       <div style="border:1px solid var(--paper-edge);background:var(--paper);border-radius:14px;padding:14px;margin-bottom:16px">
         <label style="font-size:.75rem;color:var(--ink-soft)">Título</label>
         <input id="tem-tit" placeholder="Ej.: Apuntes tema 1" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin:3px 0 8px;box-sizing:border-box">
@@ -1228,7 +1250,8 @@ async function renderTemarioProfesor(unidad){
         <input id="tem-nota" placeholder="Breve descripción" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin:3px 0 8px;box-sizing:border-box">
         ${aa?`<label style="font-size:.75rem;color:var(--ink-soft)">Tema</label>
         <select id="tem-tema" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin:3px 0 8px;font-size:.9rem;background:#fff">${optsTema}</select>`:''}
-        <input type="file" id="tem-file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" style="width:100%;font-size:.82rem;margin:4px 0 10px">
+        <input type="file" id="tem-file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" style="width:100%;font-size:.82rem;margin:4px 0 8px">
+        <label style="display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--ink);margin:0 0 10px;cursor:pointer"><input type="checkbox" id="tem-vis" style="width:18px;height:18px"> Visible para el alumno desde ya</label>
         <button class="btn btn-honey" id="tem-subir" style="width:100%">Subir material</button>
         <div id="tem-status" style="font-size:.8rem;text-align:center;margin-top:8px;min-height:18px"></div>
       </div>
@@ -1251,16 +1274,28 @@ async function renderTemarioProfesor(unidad){
     $('teacher').innerHTML=h;
     $('tem-unidad').onchange=(e)=>renderTemarioProfesor(e.target.value);
     $('tem-subir').onclick=async ()=>{
-      const f=$('tem-file').files[0];
-      if(!f){ $('tem-status').textContent='Elige un archivo primero.'; return; }
-      if(f.size>25*1024*1024){ $('tem-status').textContent='Máximo 25 MB por archivo.'; return; }
-      $('tem-status').textContent='Subiendo…'; $('tem-subir').disabled=true;
-      try{
-        const tid = $('tem-tema') ? ($('tem-tema').value||null) : null;
-        await temarioSubir(unidad, f, $('tem-tit').value.trim(), $('tem-nota').value.trim(), tid);
-        $('tem-status').textContent='✅ Subido.';
-        renderTemarioProfesor(unidad);
-      }catch(e){ $('tem-status').textContent='❌ '+(e.message||'Error'); $('tem-subir').disabled=false; }
+      const files=Array.from($('tem-file').files||[]);
+      if(!files.length){ $('tem-status').textContent='Elige un archivo primero.'; return; }
+      const grande=files.find(f=>f.size>25*1024*1024);
+      if(grande){ $('tem-status').textContent='Máximo 25 MB por archivo: '+grande.name; return; }
+      const varios=files.length>1;
+      const tidSel = $('tem-tema') ? ($('tem-tema').value||null) : null;
+      const vis = !!($('tem-vis') && $('tem-vis').checked);
+      const nota=$('tem-nota').value.trim();
+      $('tem-subir').disabled=true;
+      let ok=0; const fallos=[];
+      for(let i=0;i<files.length;i++){
+        const f=files[i];
+        $('tem-status').textContent='Subiendo '+(i+1)+' de '+files.length+'…';
+        try{
+          const tid = varios ? (temarioTemaPorNombre(f.name)||tidSel) : tidSel;
+          const tit = varios ? temarioTituloArchivo(f.name) : $('tem-tit').value.trim();
+          await temarioSubir(unidad, f, tit, nota, tid, vis);
+          ok++;
+        }catch(e){ fallos.push(f.name+': '+(e.message||'Error')); }
+      }
+      if(fallos.length){ $('tem-subir').disabled=false; $('tem-status').textContent='⚠️ '+ok+' subidos, '+fallos.length+' con error.'; appAlert('No se pudieron subir:\n\n'+fallos.join('\n')); }
+      else{ $('tem-status').textContent='✅ '+ok+(ok===1?' subido.':' subidos.'); renderTemarioProfesor(unidad); }
     };
   }catch(e){
     $('teacher').innerHTML=`<button class="backbtn" onclick="openTeacher()" style="margin-bottom:12px">← Panel</button>
@@ -1794,13 +1829,13 @@ function renderHomeAlumno(headerHtml){
   const base='background:#fff;border:1.5px solid #9ecbb0;color:#15803d';
   const tbtn=(k,txt)=>`<button onclick="alumTab('${k}')" style="${tab===k?on:base};border-radius:14px;padding:12px 8px;cursor:pointer;font-family:inherit;font-weight:800;font-size:.82rem;display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;line-height:1.15">${txt}</button>`;
   const repOn = esAulaAbierta() && aaEsAlumno();
-  let h='<div class="alum-top">'+headerHtml;
-  h+=`<div class="alum-nav" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+  let h=headerHtml;
+  h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
     ${tbtn('aula','📚 Mi aula')}
     ${tbtn('chat','🧰 Herramientas')}
     ${tbtn('pend','📝 Pendientes'+(d.pend.length?' <span style="background:var(--honey);color:#fff;border-radius:9px;padding:0 6px;font-size:.7rem">'+d.pend.length+'</span>':''))}
     ${tbtn('hist','📊 Historial')}
-  </div></div>`;
+  </div>`;
   if(!repOn && tab==='rep') tab='aula';
   if(tab==='aula') h+=alumTabAula(d);
   else if(tab==='pend') h+=alumTabPend(d);
@@ -1814,26 +1849,21 @@ function renderHomeAlumno(headerHtml){
   if(tab==='rep') repasoCargarLista();
 }
 function alumTab(k){ window._alumTab=k; renderHome(); }
-// Mensaje «Cada ejercicio suma»: se puede quitar en tablet/PC (por alumno y dispositivo).
-function alumSumaKey(){ return 'apt_suma_off_'+String(userEmail||'').toLowerCase(); }
-function alumSumaOculta(){ try{ return localStorage.getItem(alumSumaKey())==='1'; }catch(_){ return false; } }
-function alumSumaQuitar(){ try{ localStorage.setItem(alumSumaKey(),'1'); }catch(_){} const c=$('alum-suma'); if(c) c.classList.add('off'); }
 function alumTabAula(d){
   const nombre = window._activeCertId==='__aula_abierta' ? (window._aulaNombre||'tu aula') : (window._certNombre||'tu certificado');
   const repOn = esAulaAbierta() && aaEsAlumno();
   let h='';
   h+=`<p style="font-size:.8rem;color:var(--ink-soft);margin:0 2px 12px;line-height:1.5">Aquí tienes todo tu temario, tus exámenes y tu material. Entra en cada unidad y practica a tu ritmo.</p>`;
   h+=renderModulosCardsHtml();
-  h+=`<div class="alum-prog" style="background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:15px 17px;margin-top:16px;margin-bottom:14px;box-shadow:0 6px 14px -8px rgba(70,95,125,.4)">
+  h+=`<div style="background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:15px 17px;margin-top:16px;margin-bottom:14px;box-shadow:0 6px 14px -8px rgba(70,95,125,.4)">
     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px"><b style="color:var(--navy);font-size:.95rem">Tu progreso</b><span style="font-weight:800;color:#15803d;font-size:1.1rem">${d.pct}%</span></div>
     <div style="height:13px;background:#e6eef0;border-radius:99px;overflow:hidden"><div style="height:100%;width:${d.pct}%;background:linear-gradient(90deg,#22c55e,#15803d);border-radius:99px;transition:width .5s"></div></div>
     <div style="font-size:.74rem;color:var(--ink-soft);margin-top:7px">${d.hechos} de ${d.total} ejercicios realizados · objetivo: llegar al 100% 🎯</div>
   </div>`;
   if(repOn){
-    h+=`<button class="alum-rep" onclick="alumTab('rep')" style="width:100%;background:#fff;border:2px solid #15803d;color:#15803d;border-radius:16px;padding:14px 17px;cursor:pointer;font:inherit;font-weight:800;font-size:.92rem;margin-bottom:14px;box-shadow:0 4px 10px -6px rgba(21,128,61,.4)">🎯 Repaso · crea tus exámenes</button>`;
+    h+=`<button onclick="alumTab('rep')" style="width:100%;background:#fff;border:2px solid #15803d;color:#15803d;border-radius:16px;padding:14px 17px;cursor:pointer;font:inherit;font-weight:800;font-size:.92rem;margin-bottom:14px;box-shadow:0 4px 10px -6px rgba(21,128,61,.4)">🎯 Repaso · crea tus exámenes</button>`;
   }
-  h+=`<div id="alum-suma" class="alum-suma${alumSumaOculta()?' off':''}" style="background:var(--honey-tint);border:1.5px solid var(--honey);border-radius:16px;padding:14px 16px;font-size:.83rem;color:var(--navy);line-height:1.6">
-    <button type="button" class="alum-suma-x" onclick="alumSumaQuitar()" title="Quitar este mensaje" aria-label="Quitar este mensaje">✕</button>
+  h+=`<div style="background:var(--honey-tint);border:1.5px solid var(--honey);border-radius:16px;padding:14px 16px;font-size:.83rem;color:var(--navy);line-height:1.6">
     <b>Cada ejercicio suma. 💪</b> Aptuvia no es solo "hacer un examen": es tu herramienta de estudio. Todo lo que practicas queda registrado y tu profesor valora tu esfuerzo. Nadie te vigila mientras respondes; podrías copiar y sacar buena nota, pero solo te engañarías a ti. Hazlos con honestidad y verás tu evolución de verdad: así sabrás si llegas preparado al examen final. Ánimo, ¡a por ese 100%!
   </div>`;
   return h;
